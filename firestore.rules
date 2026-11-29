@@ -26,6 +26,21 @@ service cloud.firestore {
           allow delete: if false;
         }
 
+        // 약속: 참여자·초대받은 사람만 읽기. 쓰기는 서버 함수만
+        function isMember(data) {
+          return signedIn() && (request.auth.uid in data.participantUids
+              || request.auth.uid in data.invitedUids);
+        }
+
+        match /appointments/{appointmentId} {
+          allow read: if isMember(resource.data);
+
+          match /participants/{uid} {
+            allow read: if isMember(
+                get(/databases/$(database)/documents/appointments/$(appointmentId)).data);
+          }
+        }
+
     // 나머지는 기본 차단 (서버 함수에서만 접근)
     match /{document=**} {
       allow read, write: if false;

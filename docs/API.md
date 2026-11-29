@@ -166,3 +166,8 @@
 요청: `{"appointmentId":"..."}`
 - 둘 다 방장만, 약속 1시간 전까지. 응답: `{"ok":true}`
   에러: 404 `appointment_not_found`, 409 `not_host` `edit_closed`, 400은 `/create`와 같음 + `invalid_id`
+
+### 실시간 구독 (앱에서 직접 읽기)
+- `appointments/{id}`, `appointments/{id}/participants`: 참여자·초대받은 사람만 읽기, 쓰기 불가
+- 목록: `participantUids` 또는 `invitedUids`에 `array-contains` 내 uid 조건 필수
+- 약속이 삭제되거나 권한이 없어지면 `PERMISSION_DENIED`가 올 수 있음
