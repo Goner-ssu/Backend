@@ -136,7 +136,7 @@
 
 ### POST /create
 요청: `{"title":"저녁","placeName":"숭실대","placeAddress":"서울","placeLat":37.49,"placeLng":126.95,"appointmentTime":"2027-01-01T19:00:00+09:00","penaltyType":"CUSTOM","penaltyText":"커피","invitees":["bob12"]}`
-- title 1~20자, penaltyText 1~50자, 초대는 친구 최대 7명
-- penaltyType: `PER_MINUTE`, `LAST_PLACE`, `CUSTOM`
+- title 1~20자, 초대는 친구 최대 7명
+- penaltyType: `MEAL`, `COFFEE`, `CUSTOM`, `NONE` (`CUSTOM`만 penaltyText 1~50자 필수)
   응답: `{"ok":true,"appointmentId":"..."}`
   에러: 400 `invalid_body` `invalid_title` `invalid_place` `invalid_time` `invalid_penalty` `invalid_invitees` `not_friend`

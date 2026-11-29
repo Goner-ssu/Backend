@@ -31,7 +31,7 @@ public class AppointmentFunction implements HttpFunction {
     private static final int MEMBER_MAX = 8;
     private static final long END_AFTER_SECONDS = 60 * 60;
     private static final List<String> PENALTY_TYPES =
-            List.of("PER_MINUTE", "LAST_PLACE", "CUSTOM");
+            List.of("MEAL","COFFEE","CUSTOM","NONE");
 
     @Override
     public void service(HttpRequest request, HttpResponse response) throws Exception {
@@ -96,9 +96,14 @@ public class AppointmentFunction implements HttpFunction {
         String penaltyType = getString(body, "penaltyType");
         String penaltyText = getString(body, "penaltyText");
         if (!PENALTY_TYPES.contains(penaltyType)
-                || penaltyText.isEmpty() || penaltyText.length() > PENALTY_MAX) {
+                || penaltyText.length() > PENALTY_MAX
+                || (penaltyType.equals("CUSTOM") && penaltyText.isEmpty())) {
             error(response, 400, "invalid_penalty");
             return;
+        }
+        // 직접 입력이 아니면 문구는 저장하지 않음
+        if (!penaltyType.equals("CUSTOM")) {
+            penaltyText = "";
         }
 
         // 초대할 친구: 친구코드 배열 (없으면 혼자)
