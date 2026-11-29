@@ -87,3 +87,40 @@ describe('기본 차단', () => {
         await assertFails(db.doc('appointments/a1').set({ x: 1 }));
     });
 });
+
+
+describe('appointments', () => {
+    beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+            const db = ctx.firestore();
+            await db.doc('appointments/a1').set({
+                participantUids: ['alice'], invitedUids: ['bob']
+            });
+            await db.doc('appointments/a1/participants/alice').set({ status: 'JOINED' });
+        });
+    });
+
+    test('참여자와 초대받은 사람은 읽기 가능', async () => {
+        for (const uid of ['alice', 'bob']) {
+            const db = env.authenticatedContext(uid).firestore();
+            await assertSucceeds(db.doc('appointments/a1').get());
+            await assertSucceeds(db.collection('appointments/a1/participants').get());
+        }
+    });
+    test('내 약속 목록 조회 가능', async () => {
+        const db = env.authenticatedContext('alice').firestore();
+        await assertSucceeds(db.collection('appointments')
+            .where('participantUids', 'array-contains', 'alice').get());
+    });
+    test('관계없는 사람은 읽기 불가', async () => {
+        const db = env.authenticatedContext('carol').firestore();
+        await assertFails(db.doc('appointments/a1').get());
+        await assertFails(db.collection('appointments/a1/participants').get());
+        await assertFails(db.collection('appointments').get());
+    });
+    test('참여자도 직접 쓰기 불가', async () => {
+        const db = env.authenticatedContext('alice').firestore();
+        await assertFails(db.doc('appointments/a1').update({ title: 'hack' }));
+        await assertFails(db.doc('appointments/a1/participants/alice').update({ status: 'X' }));
+    });
+});

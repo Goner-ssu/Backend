@@ -130,3 +130,44 @@
 ### GET /search?query=검색어
 응답: `{"places":[{"name":"...","address":"...","roadAddress":"...","lat":37.49,"lng":126.95}]}`
 에러: 400 `invalid_query`, 401 `unauthorized`, 405 `method_not_allowed`, 500 `server_config`, 502 `search_failed`
+
+
+## Appointment (로컬 포트 8088)
+
+### POST /create
+요청: `{"title":"저녁","placeName":"숭실대","placeAddress":"서울","placeLat":37.49,"placeLng":126.95,"appointmentTime":"2027-01-01T19:00:00+09:00","penaltyType":"CUSTOM","penaltyText":"커피","invitees":["bob12"]}`
+- title 1~20자, 초대는 친구 최대 7명
+- penaltyType: `MEAL`, `COFFEE`, `CUSTOM`, `NONE` (`CUSTOM`만 penaltyText 1~50자 필수)
+  응답: `{"ok":true,"appointmentId":"..."}`
+  에러: 400 `invalid_body` `invalid_title` `invalid_place` `invalid_time` `invalid_penalty` `invalid_invitees` `not_friend`
+
+### GET /list
+응답: `{"appointments":[...],"invitations":[]}`
+- 항목: `id` `title` `placeName` `appointmentTime` `status` `memberCount` `waitingCount` `members`
+- 약속 시각 순, 시각은 UTC
+
+### GET /detail?id=약속ID
+응답: 목록 항목 + `placeAddress` `placeLat` `placeLng` `endTime` `penaltyType` `penaltyText` `isHost` `myStatus` `participants`
+- myStatus: `JOINED`, `INVITED`, `NONE`(참여자 목록은 빈 배열)
+  에러: 400 `invalid_id`, 404 `appointment_not_found`
+
+### POST /join, /decline, /leave
+요청: `{"appointmentId":"..."}`
+응답: `{"ok":true}`
+- 초대한 사람이 모두 응답하면 status가 `CONFIRMED`
+- leave: 방장 불가, 출발 전, 약속 1시간 전까지
+  에러: 400 `invalid_body` `invalid_id`, 404 `appointment_not_found`,
+  409 `already_joined` `appointment_closed` `appointment_full` `not_invited` `not_joined` `host_cannot_leave` `leave_closed`
+
+### POST /update
+요청: `appointmentId` + `/create`의 필드 (`invitees` 제외, 전체 값을 보냄)
+
+### POST /delete
+요청: `{"appointmentId":"..."}`
+- 둘 다 방장만, 약속 1시간 전까지. 응답: `{"ok":true}`
+  에러: 404 `appointment_not_found`, 409 `not_host` `edit_closed`, 400은 `/create`와 같음 + `invalid_id`
+
+### 실시간 구독 (앱에서 직접 읽기)
+- `appointments/{id}`, `appointments/{id}/participants`: 참여자·초대받은 사람만 읽기, 쓰기 불가
+- 목록: `participantUids` 또는 `invitedUids`에 `array-contains` 내 uid 조건 필수
+- 약속이 삭제되거나 권한이 없어지면 `PERMISSION_DENIED`가 올 수 있음
