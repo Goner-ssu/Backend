@@ -123,3 +123,10 @@
 응답: `{"ok":true}`
 에러: 400 `invalid_body` `invalid_code` `cannot_add_self`,
 404 `user_not_found` `not_friend`
+
+
+## PlaceSearch (로컬 포트 8087)
+
+### GET /search?query=검색어
+응답: `{"places":[{"name":"...","address":"...","roadAddress":"...","lat":37.49,"lng":126.95}]}`
+에러: 400 `invalid_query`, 401 `unauthorized`, 405 `method_not_allowed`, 500 `server_config`, 502 `search_failed`
