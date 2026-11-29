@@ -140,3 +140,20 @@
 - penaltyType: `MEAL`, `COFFEE`, `CUSTOM`, `NONE` (`CUSTOM`만 penaltyText 1~50자 필수)
   응답: `{"ok":true,"appointmentId":"..."}`
   에러: 400 `invalid_body` `invalid_title` `invalid_place` `invalid_time` `invalid_penalty` `invalid_invitees` `not_friend`
+### GET /list
+응답: `{"appointments":[...],"invitations":[]}`
+- 항목: `id` `title` `placeName` `appointmentTime` `status` `memberCount`
+- 약속 시각 순, 시각은 UTC
+
+### GET /detail?id=약속ID
+응답: 목록 항목 + `placeAddress` `placeLat` `placeLng` `endTime` `penaltyType` `penaltyText` `isHost` `myStatus` `participants`
+- myStatus: `JOINED`, `INVITED`, `NONE`(참여자 목록은 빈 배열)
+  에러: 400 `invalid_id`, 404 `appointment_not_found`
+
+### POST /join, /decline, /leave
+요청: `{"appointmentId":"..."}`
+응답: `{"ok":true}`
+- 초대한 사람이 모두 응답하면 status가 `CONFIRMED`
+- leave: 방장 불가, 출발 전, 약속 1시간 전까지
+  에러: 400 `invalid_body` `invalid_id`, 404 `appointment_not_found`,
+  409 `already_joined` `appointment_closed` `appointment_full` `not_invited` `not_joined` `host_cannot_leave` `leave_closed`

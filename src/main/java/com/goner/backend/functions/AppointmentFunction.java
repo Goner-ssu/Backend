@@ -3,14 +3,12 @@ package com.goner.backend.functions;
 import com.goner.backend.AuthUtil;
 import com.goner.backend.FirebaseConfig;
 import com.google.cloud.Timestamp;
-import com.google.cloud.firestore.DocumentReference;
-import com.google.cloud.firestore.DocumentSnapshot;
-import com.google.cloud.firestore.Firestore;
-import com.google.cloud.firestore.WriteBatch;
+import com.google.cloud.firestore.*;
 import com.google.cloud.functions.HttpFunction;
 import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
 import com.google.firebase.cloud.FirestoreClient;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -32,6 +30,7 @@ public class AppointmentFunction implements HttpFunction {
     private static final long END_AFTER_SECONDS = 60 * 60;
     private static final List<String> PENALTY_TYPES =
             List.of("MEAL","COFFEE","CUSTOM","NONE");
+    private static final long LEAVE_DEADLINE_SECONDS = 60 * 60;
 
     @Override
     public void service(HttpRequest request, HttpResponse response) throws Exception {
@@ -51,6 +50,16 @@ public class AppointmentFunction implements HttpFunction {
 
         if (path.equals("/create") && method.equals("POST")) {
             create(request, response, db, uid);
+        } else if (path.equals("/join") && method.equals("POST")) {
+            join(request, response, db, uid);
+        } else if (path.equals("/decline") && method.equals("POST")) {
+            decline(request, response, db, uid);
+        } else if (path.equals("/leave") && method.equals("POST")) {
+            leave(request, response, db, uid);
+        } else if (path.equals("/list") && method.equals("GET")) {
+            list(response, db, uid);
+        } else if (path.equals("/detail") && method.equals("GET")) {
+            detail(request, response, db, uid);
         } else {
             error(response, 404, "not_found");
         }
@@ -153,7 +162,7 @@ public class AppointmentFunction implements HttpFunction {
         data.put("endTime", endTime);
         data.put("penaltyType", penaltyType);
         data.put("penaltyText", penaltyText);
-        data.put("status", "WAITING");
+        data.put("status", invitedUids.isEmpty() ? "CONFIRMED" : "WAITING");
         data.put("participantUids", List.of(uid));   // 참여 확정
         data.put("invitedUids", invitedUids);        // 응답 대기
         data.put("createdAt", now);
@@ -172,6 +181,211 @@ public class AppointmentFunction implements HttpFunction {
         JsonObject result = new JsonObject();
         result.addProperty("ok", true);
         result.addProperty("appointmentId", ref.getId());
+        response.getWriter().write(result.toString());
+    }
+
+    // 참여: 초대받았거나 초대 링크로 온 사람
+    private void join(HttpRequest request, HttpResponse response,
+                      Firestore db, String uid) throws Exception {
+        String id = readId(request, response);
+        if (id == null) return;
+
+        String result = db.runTransaction(tx -> {
+            DocumentReference ref = db.collection("appointments").document(id);
+            DocumentSnapshot doc = tx.get(ref).get();
+            if (!doc.exists()) return "appointment_not_found";
+
+            List<?> members = (List<?>) doc.get("participantUids");
+            List<?> invited = (List<?>) doc.get("invitedUids");
+            if (members.contains(uid)) return "already_joined";
+            if (doc.getTimestamp("appointmentTime").compareTo(Timestamp.now()) <= 0) {
+                return "appointment_closed";
+            }
+            if (members.size() >= MEMBER_MAX) return "appointment_full";
+
+            tx.update(ref, Map.of(
+                    "participantUids", FieldValue.arrayUnion(uid),
+                    "invitedUids", FieldValue.arrayRemove(uid),
+                    "status", statusAfterResponse(invited, uid)));
+            tx.set(ref.collection("participants").document(uid),
+                    Map.of("status", "JOINED", "joinedAt", Timestamp.now()));
+            return "ok";
+        }).get();
+
+        sendResult(response, result);
+    }
+
+    // 거절: 초대받은 사람만
+    private void decline(HttpRequest request, HttpResponse response,
+                         Firestore db, String uid) throws Exception {
+        String id = readId(request, response);
+        if (id == null) return;
+
+        String result = db.runTransaction(tx -> {
+            DocumentReference ref = db.collection("appointments").document(id);
+            DocumentSnapshot doc = tx.get(ref).get();
+            if (!doc.exists()) return "appointment_not_found";
+
+            List<?> invited = (List<?>) doc.get("invitedUids");
+            if (!invited.contains(uid)) return "not_invited";
+
+            tx.update(ref, Map.of(
+                    "invitedUids", FieldValue.arrayRemove(uid),
+                    "status", statusAfterResponse(invited, uid)));
+            tx.set(ref.collection("participants").document(uid),
+                    Map.of("status", "DECLINED"));
+            return "ok";
+        }).get();
+
+        sendResult(response, result);
+    }
+
+    // 나가기: 방장 불가, 출발 전, 약속 1시간 전까지
+    private void leave(HttpRequest request, HttpResponse response,
+                       Firestore db, String uid) throws Exception {
+        String id = readId(request, response);
+        if (id == null) return;
+
+        String result = db.runTransaction(tx -> {
+            DocumentReference ref = db.collection("appointments").document(id);
+            DocumentReference myRef = ref.collection("participants").document(uid);
+            DocumentSnapshot doc = tx.get(ref).get();
+            DocumentSnapshot me = tx.get(myRef).get();
+            if (!doc.exists()) return "appointment_not_found";
+
+            List<?> members = (List<?>) doc.get("participantUids");
+            if (!members.contains(uid)) return "not_joined";
+            if (uid.equals(doc.getString("hostUid"))) return "host_cannot_leave";
+
+            long deadline = doc.getTimestamp("appointmentTime").getSeconds()
+                    - LEAVE_DEADLINE_SECONDS;
+            if (me.get("departedAt") != null
+                    || Timestamp.now().getSeconds() >= deadline) {
+                return "leave_closed";
+            }
+
+            tx.update(ref, Map.of("participantUids", FieldValue.arrayRemove(uid)));
+            tx.delete(myRef);
+            return "ok";
+        }).get();
+
+        sendResult(response, result);
+    }
+
+    // 내가 응답한 뒤 대기자가 없으면 확정
+    private static String statusAfterResponse(List<?> invited, String uid) {
+        int waiting = invited.size() - (invited.contains(uid) ? 1 : 0);
+        return waiting == 0 ? "CONFIRMED" : "WAITING";
+    }
+
+    // 본문에서 약속 ID 읽기. 실패하면 에러를 보내고 null
+    private String readId(HttpRequest request, HttpResponse response) throws Exception {
+        JsonObject body = parseBody(request);
+        if (body == null) {
+            error(response, 400, "invalid_body");
+            return null;
+        }
+        String id = getString(body, "appointmentId");
+        if (!id.matches("^[A-Za-z0-9]{1,40}$")) {
+            error(response, 400, "invalid_id");
+            return null;
+        }
+        return id;
+    }
+
+    private void sendResult(HttpResponse response, String result) throws Exception {
+        if (result.equals("ok")) {
+            response.getWriter().write("{\"ok\":true}");
+        } else if (result.equals("appointment_not_found")) {
+            error(response, 404, result);
+        } else {
+            error(response, 409, result);
+        }
+    }
+
+    // 참여 중인 약속과 초대받은 약속
+    private void list(HttpResponse response, Firestore db, String uid) throws Exception {
+        JsonObject result = new JsonObject();
+        result.add("appointments", findByMember(db, "participantUids", uid));
+        result.add("invitations", findByMember(db, "invitedUids", uid));
+        response.getWriter().write(result.toString());
+    }
+
+    // 배열 필드에 내 uid가 있는 약속을 시간순으로
+    private JsonArray findByMember(Firestore db, String field, String uid) throws Exception {
+        List<QueryDocumentSnapshot> docs = new ArrayList<>(db.collection("appointments")
+                .whereArrayContains(field, uid).get().get().getDocuments());
+        docs.sort((a, b) -> a.getTimestamp("appointmentTime")
+                .compareTo(b.getTimestamp("appointmentTime")));
+
+        JsonArray array = new JsonArray();
+        for (QueryDocumentSnapshot doc : docs) {
+            array.add(toSummary(doc));
+        }
+        return array;
+    }
+
+    // 약속 기본 정보
+    private JsonObject toSummary(DocumentSnapshot doc) {
+        List<?> members = (List<?>) doc.get("participantUids");
+
+        JsonObject item = new JsonObject();
+        item.addProperty("id", doc.getId());
+        item.addProperty("title", doc.getString("title"));
+        item.addProperty("placeName", doc.getString("placeName"));
+        item.addProperty("appointmentTime", doc.getTimestamp("appointmentTime").toString());
+        item.addProperty("status", doc.getString("status"));
+        item.addProperty("memberCount", members.size());
+        return item;
+    }
+
+    // 약속 상세. 초대 링크로 온 사람은 참여자 목록을 볼 수 없음
+    private void detail(HttpRequest request, HttpResponse response,
+                        Firestore db, String uid) throws Exception {
+        String id = request.getFirstQueryParameter("id").orElse("");
+        if (!id.matches("^[A-Za-z0-9]{1,40}$")) {
+            error(response, 400, "invalid_id");
+            return;
+        }
+        DocumentReference ref = db.collection("appointments").document(id);
+        DocumentSnapshot doc = ref.get().get();
+        if (!doc.exists()) {
+            error(response, 404, "appointment_not_found");
+            return;
+        }
+
+        List<?> members = (List<?>) doc.get("participantUids");
+        List<?> invited = (List<?>) doc.get("invitedUids");
+        String myStatus = members.contains(uid) ? "JOINED"
+                : invited.contains(uid) ? "INVITED" : "NONE";
+
+        JsonObject result = toSummary(doc);
+        result.addProperty("placeAddress", doc.getString("placeAddress"));
+        result.addProperty("placeLat", doc.getDouble("placeLat"));
+        result.addProperty("placeLng", doc.getDouble("placeLng"));
+        result.addProperty("endTime", doc.getTimestamp("endTime").toString());
+        result.addProperty("penaltyType", doc.getString("penaltyType"));
+        result.addProperty("penaltyText", doc.getString("penaltyText"));
+        result.addProperty("isHost", uid.equals(doc.getString("hostUid")));
+        result.addProperty("myStatus", myStatus);
+
+        JsonArray participants = new JsonArray();
+        if (!myStatus.equals("NONE")) {
+            for (QueryDocumentSnapshot p : ref.collection("participants")
+                    .get().get().getDocuments()) {
+                DocumentSnapshot user = db.collection("users")
+                        .document(p.getId()).get().get();
+
+                JsonObject item = new JsonObject();
+                item.addProperty("nickname", user.getString("nickname"));
+                item.addProperty("friendCode", user.getString("friendCode"));
+                item.addProperty("status", p.getString("status"));
+                item.addProperty("isHost", p.getId().equals(doc.getString("hostUid")));
+                item.addProperty("isMe", p.getId().equals(uid));
+                participants.add(item);
+            }
+        }
+        result.add("participants", participants);
         response.getWriter().write(result.toString());
     }
 
