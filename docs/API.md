@@ -140,9 +140,10 @@
 - penaltyType: `MEAL`, `COFFEE`, `CUSTOM`, `NONE` (`CUSTOM`만 penaltyText 1~50자 필수)
   응답: `{"ok":true,"appointmentId":"..."}`
   에러: 400 `invalid_body` `invalid_title` `invalid_place` `invalid_time` `invalid_penalty` `invalid_invitees` `not_friend`
+
 ### GET /list
 응답: `{"appointments":[...],"invitations":[]}`
-- 항목: `id` `title` `placeName` `appointmentTime` `status` `memberCount`
+- 항목: `id` `title` `placeName` `appointmentTime` `status` `memberCount` `waitingCount` `members`
 - 약속 시각 순, 시각은 UTC
 
 ### GET /detail?id=약속ID
@@ -157,3 +158,11 @@
 - leave: 방장 불가, 출발 전, 약속 1시간 전까지
   에러: 400 `invalid_body` `invalid_id`, 404 `appointment_not_found`,
   409 `already_joined` `appointment_closed` `appointment_full` `not_invited` `not_joined` `host_cannot_leave` `leave_closed`
+
+### POST /update
+요청: `appointmentId` + `/create`의 필드 (`invitees` 제외, 전체 값을 보냄)
+
+### POST /delete
+요청: `{"appointmentId":"..."}`
+- 둘 다 방장만, 약속 1시간 전까지. 응답: `{"ok":true}`
+  에러: 404 `appointment_not_found`, 409 `not_host` `edit_closed`, 400은 `/create`와 같음 + `invalid_id`

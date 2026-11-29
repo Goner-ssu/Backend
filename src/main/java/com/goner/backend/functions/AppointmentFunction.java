@@ -60,6 +60,10 @@ public class AppointmentFunction implements HttpFunction {
             list(response, db, uid);
         } else if (path.equals("/detail") && method.equals("GET")) {
             detail(request, response, db, uid);
+        } else if (path.equals("/update") && method.equals("POST")) {
+            update(request, response, db, uid);
+        } else if (path.equals("/delete") && method.equals("POST")) {
+            delete(request, response, db, uid);
         } else {
             error(response, 404, "not_found");
         }
@@ -73,47 +77,8 @@ public class AppointmentFunction implements HttpFunction {
             error(response, 400, "invalid_body");
             return;
         }
-
-        String title = getString(body, "title");
-        if (title.isEmpty() || title.length() > TITLE_MAX) {
-            error(response, 400, "invalid_title");
-            return;
-        }
-
-        String placeName = getString(body, "placeName");
-        String placeAddress = getString(body, "placeAddress");
-        Double lat = getNumber(body, "placeLat");
-        Double lng = getNumber(body, "placeLng");
-        if (placeName.isEmpty() || lat == null || lng == null
-                || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-            error(response, 400, "invalid_place");
-            return;
-        }
-
-        Instant time;
-        try {
-            time = Instant.parse(getString(body, "appointmentTime"));
-        } catch (DateTimeParseException e) {
-            error(response, 400, "invalid_time");
-            return;
-        }
-        if (!time.isAfter(Instant.now())) {
-            error(response, 400, "invalid_time");
-            return;
-        }
-
-        String penaltyType = getString(body, "penaltyType");
-        String penaltyText = getString(body, "penaltyText");
-        if (!PENALTY_TYPES.contains(penaltyType)
-                || penaltyText.length() > PENALTY_MAX
-                || (penaltyType.equals("CUSTOM") && penaltyText.isEmpty())) {
-            error(response, 400, "invalid_penalty");
-            return;
-        }
-        // 직접 입력이 아니면 문구는 저장하지 않음
-        if (!penaltyType.equals("CUSTOM")) {
-            penaltyText = "";
-        }
+        Map<String, Object> data = readFields(body, response);
+        if (data == null) return;
 
         // 초대할 친구: 친구코드 배열 (없으면 혼자)
         List<String> invitedUids = new ArrayList<>();
@@ -145,23 +110,8 @@ public class AppointmentFunction implements HttpFunction {
             }
         }
 
-        Timestamp appointmentTime = Timestamp.ofTimeSecondsAndNanos(time.getEpochSecond(), 0);
-        Timestamp endTime = Timestamp.ofTimeSecondsAndNanos(
-                time.getEpochSecond() + END_AFTER_SECONDS, 0);
         Timestamp now = Timestamp.now();
-
-        Map<String, Object> data = new HashMap<>();
         data.put("hostUid", uid);
-        data.put("title", title);
-        data.put("placeName", placeName);
-        data.put("placeAddress", placeAddress);
-        data.put("placeLat", lat);
-        data.put("placeLng", lng);
-        data.put("appointmentTime", appointmentTime);
-        data.put("originalTime", appointmentTime);
-        data.put("endTime", endTime);
-        data.put("penaltyType", penaltyType);
-        data.put("penaltyText", penaltyText);
         data.put("status", invitedUids.isEmpty() ? "CONFIRMED" : "WAITING");
         data.put("participantUids", List.of(uid));   // 참여 확정
         data.put("invitedUids", invitedUids);        // 응답 대기
@@ -182,6 +132,68 @@ public class AppointmentFunction implements HttpFunction {
         result.addProperty("ok", true);
         result.addProperty("appointmentId", ref.getId());
         response.getWriter().write(result.toString());
+    }
+
+    // 약속 내용 검사. 실패하면 에러를 보내고 null
+    private Map<String, Object> readFields(JsonObject body,
+                                           HttpResponse response) throws Exception {
+        String title = getString(body, "title");
+        if (title.isEmpty() || title.length() > TITLE_MAX) {
+            error(response, 400, "invalid_title");
+            return null;
+        }
+
+        String placeName = getString(body, "placeName");
+        String placeAddress = getString(body, "placeAddress");
+        Double lat = getNumber(body, "placeLat");
+        Double lng = getNumber(body, "placeLng");
+        if (placeName.isEmpty() || lat == null || lng == null
+                || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+            error(response, 400, "invalid_place");
+            return null;
+        }
+
+        Instant time;
+        try {
+            time = Instant.parse(getString(body, "appointmentTime"));
+        } catch (DateTimeParseException e) {
+            error(response, 400, "invalid_time");
+            return null;
+        }
+        if (!time.isAfter(Instant.now())) {
+            error(response, 400, "invalid_time");
+            return null;
+        }
+
+        String penaltyType = getString(body, "penaltyType");
+        String penaltyText = getString(body, "penaltyText");
+        if (!PENALTY_TYPES.contains(penaltyType)
+                || penaltyText.length() > PENALTY_MAX
+                || (penaltyType.equals("CUSTOM") && penaltyText.isEmpty())) {
+            error(response, 400, "invalid_penalty");
+            return null;
+        }
+        // 직접 입력이 아니면 문구는 저장하지 않음
+        if (!penaltyType.equals("CUSTOM")) {
+            penaltyText = "";
+        }
+
+        Timestamp appointmentTime = Timestamp.ofTimeSecondsAndNanos(time.getEpochSecond(), 0);
+        Timestamp endTime = Timestamp.ofTimeSecondsAndNanos(
+                time.getEpochSecond() + END_AFTER_SECONDS, 0);
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("title", title);
+        data.put("placeName", placeName);
+        data.put("placeAddress", placeAddress);
+        data.put("placeLat", lat);
+        data.put("placeLng", lng);
+        data.put("appointmentTime", appointmentTime);
+        data.put("originalTime", appointmentTime);
+        data.put("endTime", endTime);
+        data.put("penaltyType", penaltyType);
+        data.put("penaltyText", penaltyText);
+        return data;
     }
 
     // 참여: 초대받았거나 초대 링크로 온 사람
@@ -320,14 +332,15 @@ public class AppointmentFunction implements HttpFunction {
 
         JsonArray array = new JsonArray();
         for (QueryDocumentSnapshot doc : docs) {
-            array.add(toSummary(doc));
+            array.add(toSummary(db,doc));
         }
         return array;
     }
 
     // 약속 기본 정보
-    private JsonObject toSummary(DocumentSnapshot doc) {
+    private JsonObject toSummary(Firestore db, DocumentSnapshot doc) throws Exception {
         List<?> members = (List<?>) doc.get("participantUids");
+        List<?> invited = (List<?>) doc.get("invitedUids");
 
         JsonObject item = new JsonObject();
         item.addProperty("id", doc.getId());
@@ -336,6 +349,19 @@ public class AppointmentFunction implements HttpFunction {
         item.addProperty("appointmentTime", doc.getTimestamp("appointmentTime").toString());
         item.addProperty("status", doc.getString("status"));
         item.addProperty("memberCount", members.size());
+        item.addProperty("waitingCount", invited.size());
+
+        JsonArray memberList = new JsonArray();
+        for (Object memberUid : members) {
+            DocumentSnapshot user = db.collection("users")
+                    .document((String) memberUid).get().get();
+
+            JsonObject member = new JsonObject();
+            member.addProperty("nickname", user.getString("nickname"));
+            member.addProperty("friendCode", user.getString("friendCode"));
+            memberList.add(member);
+        }
+        item.add("members", memberList);
         return item;
     }
 
@@ -359,7 +385,7 @@ public class AppointmentFunction implements HttpFunction {
         String myStatus = members.contains(uid) ? "JOINED"
                 : invited.contains(uid) ? "INVITED" : "NONE";
 
-        JsonObject result = toSummary(doc);
+        JsonObject result = toSummary(db,doc);
         result.addProperty("placeAddress", doc.getString("placeAddress"));
         result.addProperty("placeLat", doc.getDouble("placeLat"));
         result.addProperty("placeLng", doc.getDouble("placeLng"));
@@ -387,6 +413,69 @@ public class AppointmentFunction implements HttpFunction {
         }
         result.add("participants", participants);
         response.getWriter().write(result.toString());
+    }
+
+    // 수정: 방장만, 약속 1시간 전까지
+    private void update(HttpRequest request, HttpResponse response,
+                        Firestore db, String uid) throws Exception {
+        JsonObject body = parseBody(request);
+        if (body == null) {
+            error(response, 400, "invalid_body");
+            return;
+        }
+        String id = getString(body, "appointmentId");
+        if (!id.matches("^[A-Za-z0-9]{1,40}$")) {
+            error(response, 400, "invalid_id");
+            return;
+        }
+        Map<String, Object> data = readFields(body, response);
+        if (data == null) return;
+
+        String result = db.runTransaction(tx -> {
+            DocumentReference ref = db.collection("appointments").document(id);
+            DocumentSnapshot doc = tx.get(ref).get();
+            if (!doc.exists()) return "appointment_not_found";
+            if (!uid.equals(doc.getString("hostUid"))) return "not_host";
+            if (isClosed(doc)) return "edit_closed";
+
+            tx.update(ref, data);
+            return "ok";
+        }).get();
+
+        sendResult(response, result);
+    }
+
+    // 삭제: 방장만, 약속 1시간 전까지. 참여자 문서도 함께 삭제
+    private void delete(HttpRequest request, HttpResponse response,
+                        Firestore db, String uid) throws Exception {
+        String id = readId(request, response);
+        if (id == null) return;
+
+        String result = db.runTransaction(tx -> {
+            DocumentReference ref = db.collection("appointments").document(id);
+            DocumentSnapshot doc = tx.get(ref).get();
+            if (!doc.exists()) return "appointment_not_found";
+            if (!uid.equals(doc.getString("hostUid"))) return "not_host";
+            if (isClosed(doc)) return "edit_closed";
+
+            List<QueryDocumentSnapshot> participants =
+                    tx.get(ref.collection("participants")).get().getDocuments();
+            for (QueryDocumentSnapshot p : participants) {
+                tx.delete(p.getReference());
+            }
+            tx.delete(ref);
+            return "ok";
+        }).get();
+
+        sendResult(response, result);
+    }
+
+    // 끝났거나 약속 1시간 전이 지났는지
+    private static boolean isClosed(DocumentSnapshot doc) {
+        long deadline = doc.getTimestamp("appointmentTime").getSeconds()
+                - LEAVE_DEADLINE_SECONDS;
+        return "ENDED".equals(doc.getString("status"))
+                || Timestamp.now().getSeconds() >= deadline;
     }
 
     // 숫자 값 꺼내기. 없거나 숫자가 아니면 null
