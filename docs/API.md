@@ -171,3 +171,11 @@
 - `appointments/{id}`, `appointments/{id}/participants`: 참여자·초대받은 사람만 읽기, 쓰기 불가
 - 목록: `participantUids` 또는 `invitedUids`에 `array-contains` 내 uid 조건 필수
 - 약속이 삭제되거나 권한이 없어지면 `PERMISSION_DENIED`가 올 수 있음
+
+
+## Notification (로컬 포트 8089)
+
+### POST /token
+- 요청: `{"token":"FCM 토큰"}`
+- 응답: `{"ok":true}`
+- 에러: 400 `invalid_body`, `invalid_token`
