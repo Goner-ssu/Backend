@@ -140,6 +140,7 @@
 - penaltyType: `MEAL`, `COFFEE`, `CUSTOM`, `NONE` (`CUSTOM`만 penaltyText 1~50자 필수)
   응답: `{"ok":true,"appointmentId":"..."}`
   에러: 400 `invalid_body` `invalid_title` `invalid_place` `invalid_time` `invalid_penalty` `invalid_invitees` `not_friend`
+- 초대한 친구에게 알림 전송. 알림 데이터: `type`(`INVITE`), `appointmentId`
 
 ### GET /list
 응답: `{"appointments":[...],"invitations":[]}`
