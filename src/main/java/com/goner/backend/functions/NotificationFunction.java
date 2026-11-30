@@ -9,6 +9,8 @@ import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
 import com.google.firebase.cloud.FirestoreClient;
 import com.google.gson.JsonObject;
+import com.google.cloud.firestore.DocumentReference;
+import com.google.cloud.firestore.DocumentSnapshot;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -36,25 +38,48 @@ public class NotificationFunction implements HttpFunction {
 
         if (path.equals("/token") && method.equals("POST")) {
             saveToken(request, response, db, uid);
+        } else if (path.equals("/token/delete") && method.equals("POST")) {
+            deleteToken(request, response, db, uid);
         } else {
             error(response, 404, "not_found");
         }
     }
 
-    // 기기의 FCM 토큰 저장
-    private void saveToken(HttpRequest request, HttpResponse response, Firestore db, String uid) throws Exception {
+    // 요청 본문에서 토큰 꺼내기. 잘못된 요청이면 에러 응답 후 null
+    private String readToken(HttpRequest request, HttpResponse response) throws Exception {
         JsonObject body = parseBody(request);
         if (body == null) {
             error(response, 400, "invalid_body");
-            return;
+            return null;
         }
 
         String token = getString(body, "token");
         // 토큰을 문서 ID로 쓰기 때문에 '/'는 허용하지 않음
         if (token.isEmpty() || token.length() > 1000 || token.contains("/")) {
             error(response, 400, "invalid_token");
-            return;
+            return null;
         }
+        return token;
+    }
+
+    // 로그아웃할 때 이 기기의 토큰 삭제
+    private void deleteToken(HttpRequest request, HttpResponse response, Firestore db, String uid) throws Exception {
+        String token = readToken(request, response);
+        if (token == null) return;
+
+        DocumentReference ref = db.collection("fcmTokens").document(token);
+        DocumentSnapshot doc = ref.get().get();
+        // 본인 토큰만 삭제
+        if (doc.exists() && uid.equals(doc.getString("uid"))) {
+            ref.delete().get();
+        }
+
+        response.getWriter().write("{\"ok\":true}");
+    }
+    // 기기의 FCM 토큰 저장
+    private void saveToken(HttpRequest request, HttpResponse response, Firestore db, String uid) throws Exception {
+        String token = readToken(request, response);
+        if (token == null) return;
 
         Map<String, Object> data = new HashMap<>();
         data.put("uid", uid);

@@ -179,3 +179,9 @@
 - 요청: `{"token":"FCM 토큰"}`
 - 응답: `{"ok":true}`
 - 에러: 400 `invalid_body`, `invalid_token`
+
+### POST /token/delete
+- 로그아웃하기 전에 호출
+- 요청: `{"token":"FCM 토큰"}`
+- 응답: `{"ok":true}`
+- 에러: 400 `invalid_body`, `invalid_token`
