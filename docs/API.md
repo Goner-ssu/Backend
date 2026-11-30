@@ -1,5 +1,23 @@
 # GONER API
 
+## 배포 주소
+아래 주소 뒤에 각 API 경로를 붙여서 호출 (예: 친구 목록 `https://friend-1060141471388.asia-northeast3.run.app/list`)
+
+| API | 배포 주소 |
+|---|---|
+| CheckFriendCode | https://check-friend-code-1060141471388.asia-northeast3.run.app |
+| SaveProfile | https://save-profile-1060141471388.asia-northeast3.run.app |
+| CompleteOnboarding | https://complete-onboarding-1060141471388.asia-northeast3.run.app |
+| GetMe | https://get-me-1060141471388.asia-northeast3.run.app |
+| DeleteAccount | https://delete-account-1060141471388.asia-northeast3.run.app |
+| Friend | https://friend-1060141471388.asia-northeast3.run.app |
+| PlaceSearch | https://place-search-1060141471388.asia-northeast3.run.app |
+| Appointment | https://appointment-1060141471388.asia-northeast3.run.app |
+| Notification | https://notification-1060141471388.asia-northeast3.run.app |
+| Postpone | https://postpone-1060141471388.asia-northeast3.run.app |
+
+- 로컬 포트는 로컬 테스트용
+
 ## 공통
 - 인증: 모든 API에 `Authorization: Bearer <Firebase ID 토큰>` 헤더 필요
 - 형식: JSON (UTF-8)
