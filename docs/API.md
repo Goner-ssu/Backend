@@ -165,6 +165,7 @@
 응답: `{"appointments":[...],"invitations":[]}`
 - 항목: `id` `title` `placeName` `appointmentTime` `status` `memberCount` `waitingCount` `members`
 - 약속 시각 순, 시각은 UTC
+- 각 항목에 `isHost` 포함, `invitations` 항목에는 `invitedAt`(UTC) 포함
 
 ### GET /detail?id=약속ID
 응답: 목록 항목 + `placeAddress` `placeLat` `placeLng` `endTime` `penaltyType` `penaltyText` `isHost` `myStatus` `participants`

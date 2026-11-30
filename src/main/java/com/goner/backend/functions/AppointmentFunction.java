@@ -345,7 +345,13 @@ public class AppointmentFunction implements HttpFunction {
 
         JsonArray array = new JsonArray();
         for (QueryDocumentSnapshot doc : docs) {
-            array.add(toSummary(db,doc));
+            JsonObject item = toSummary(db, doc);
+            item.addProperty("isHost", uid.equals(doc.getString("hostUid")));
+            // 초대는 약속을 만들 때만 하므로 생성 시각이 초대받은 시각
+            if (field.equals("invitedUids") && doc.getTimestamp("createdAt") != null) {
+                item.addProperty("invitedAt", doc.getTimestamp("createdAt").toString());
+            }
+            array.add(item);
         }
         return array;
     }
