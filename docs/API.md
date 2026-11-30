@@ -185,3 +185,9 @@
 - 요청: `{"token":"FCM 토큰"}`
 - 응답: `{"ok":true}`
 - 에러: 400 `invalid_body`, `invalid_token`
+
+### POST /poke
+- 요청: `{"appointmentId":"약속ID","friendCode":"상대 친구코드"}`
+- 응답: `{"ok":true,"sent":1}` (`sent`가 0이면 상대가 알림을 껐거나 등록된 기기가 없음)
+- 에러: 400 `invalid_body`, `invalid_id`, `invalid_code` / 404 `appointment_not_found`, `user_not_found` / 409 `not_joined`, `appointment_closed`, `cannot_poke_self`, `target_not_joined`
+- 알림 데이터: `type`(`POKE`), `appointmentId`

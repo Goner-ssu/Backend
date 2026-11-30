@@ -18,6 +18,9 @@ import java.util.Map;
 import static com.goner.backend.ApiUtil.error;
 import static com.goner.backend.ApiUtil.getString;
 import static com.goner.backend.ApiUtil.parseBody;
+import com.goner.backend.PushUtil;
+import com.google.cloud.Timestamp;
+import java.util.List;
 
 public class NotificationFunction implements HttpFunction {
 
@@ -40,6 +43,8 @@ public class NotificationFunction implements HttpFunction {
             saveToken(request, response, db, uid);
         } else if (path.equals("/token/delete") && method.equals("POST")) {
             deleteToken(request, response, db, uid);
+        } else if (path.equals("/poke") && method.equals("POST")) {
+            poke(request, response, db, uid);
         } else {
             error(response, 404, "not_found");
         }
@@ -90,4 +95,64 @@ public class NotificationFunction implements HttpFunction {
 
         response.getWriter().write("{\"ok\":true}");
     }
+
+    // 콕 찌르기: 같은 약속의 참여자끼리, 약속 종료 전까지
+    private void poke(HttpRequest request, HttpResponse response, Firestore db, String uid) throws Exception {
+        JsonObject body = parseBody(request);
+        if (body == null) {
+            error(response, 400, "invalid_body");
+            return;
+        }
+        String id = getString(body, "appointmentId");
+        if (!id.matches("^[A-Za-z0-9]{1,40}$")) {
+            error(response, 400, "invalid_id");
+            return;
+        }
+        String friendCode = getString(body, "friendCode");
+        if (!friendCode.matches("^[a-z0-9]{4,16}$")) {
+            error(response, 400, "invalid_code");
+            return;
+        }
+
+        DocumentSnapshot appointment = db.collection("appointments").document(id).get().get();
+        if (!appointment.exists()) {
+            error(response, 404, "appointment_not_found");
+            return;
+        }
+        List<?> members = (List<?>) appointment.get("participantUids");
+        if (!members.contains(uid)) {
+            error(response, 409, "not_joined");
+            return;
+        }
+        if ("ENDED".equals(appointment.getString("status"))
+                || Timestamp.now().compareTo(appointment.getTimestamp("endTime")) >= 0) {
+            error(response, 409, "appointment_closed");
+            return;
+        }
+
+        DocumentSnapshot codeDoc = db.collection("friendCodes").document(friendCode).get().get();
+        if (!codeDoc.exists()) {
+            error(response, 404, "user_not_found");
+            return;
+        }
+        String targetUid = codeDoc.getString("uid");
+        if (uid.equals(targetUid)) {
+            error(response, 409, "cannot_poke_self");
+            return;
+        }
+        if (!members.contains(targetUid)) {
+            error(response, 409, "target_not_joined");
+            return;
+        }
+
+        DocumentSnapshot me = db.collection("users").document(uid).get().get();
+        int sent = PushUtil.sendToUser(db, targetUid, "POKE", id,
+                "콕!", me.getString("nickname") + "님이 콕 찔렀어요 (" + appointment.getString("title") + ")");
+
+        JsonObject result = new JsonObject();
+        result.addProperty("ok", true);
+        result.addProperty("sent", sent);
+        response.getWriter().write(result.toString());
+    }
+
 }

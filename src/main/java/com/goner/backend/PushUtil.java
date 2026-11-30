@@ -14,7 +14,7 @@ public class PushUtil {
     }
 
     // 한 유저의 모든 기기에 알림 전송. 전송한 기기 수를 반환
-    public static int sendToUser(Firestore db, String uid, String type,
+    public static int sendToUser(Firestore db, String uid, String type, String appointmentId,
                                  String title, String body) throws Exception {
         // 알림을 꺼둔 유저에게는 보내지 않음
         DocumentSnapshot user = db.collection("users").document(uid).get().get();
@@ -41,6 +41,7 @@ public class PushUtil {
                             .setBody(body)
                             .build())
                     .putData("type", type)
+                    .putData("appointmentId",appointmentId)
                     .build();
             try {
                 FirebaseMessaging.getInstance().send(message);
