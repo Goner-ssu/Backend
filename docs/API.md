@@ -192,3 +192,12 @@
 - 응답: `{"ok":true,"sent":1}` (`sent`가 0이면 상대가 알림을 껐거나 등록된 기기가 없음)
 - 에러: 400 `invalid_body`, `invalid_id`, `invalid_code` / 404 `appointment_not_found`, `user_not_found` / 409 `not_joined`, `appointment_closed`, `cannot_poke_self`, `target_not_joined`
 - 알림 데이터: `type`(`POKE`), `appointmentId`
+
+
+## Postpone (로컬 포트 8090)
+
+### POST /request
+- 요청: `{"appointmentId":"약속ID","minutes":10}` (10, 20, 30)
+- 응답: `{"ok":true}` (약속당 1번, 부결 포함. 투표는 최대 5분)
+- 에러: 400 `invalid_body`, `invalid_id`, `invalid_minutes` / 404 `appointment_not_found` / 409 `not_joined`, `postpone_closed`, `already_postponed`
+- 알림 데이터: `type`(`POSTPONE_REQUEST`), `appointmentId`
