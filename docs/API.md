@@ -95,8 +95,9 @@
 ## Friend (로컬 포트 8086)
 
 ### GET /search?code=친구코드
-응답: `{"nickname":"bob","friendCode":"bob12","isMe":false}`
-에러: 400 `invalid_code`, 404 `user_not_found`
+응답: `{"nickname":"bob","friendCode":"bob12","isMe":false,"relation":"NONE"}`
+- `relation`: `SELF`, `FRIEND`, `REQUEST_SENT`, `REQUEST_RECEIVED`, `NONE`
+- 에러: 400 `invalid_code`, 404 `user_not_found`
 
 ### POST /request
 요청: `{"friendCode":"bob12"}`
