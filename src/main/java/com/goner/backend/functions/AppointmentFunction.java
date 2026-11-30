@@ -22,6 +22,7 @@ import java.util.Map;
 import static com.goner.backend.ApiUtil.error;
 import static com.goner.backend.ApiUtil.getString;
 import static com.goner.backend.ApiUtil.parseBody;
+import com.goner.backend.PushUtil;
 
 public class AppointmentFunction implements HttpFunction {
     private static final int TITLE_MAX = 20;
@@ -127,6 +128,18 @@ public class AppointmentFunction implements HttpFunction {
                     Map.of("status", "INVITED"));
         }
         batch.commit().get();
+
+        // 초대 알림. 알림이 실패해도 약속 생성은 성공으로 처리
+        for (String friendUid : invitedUids) {
+            try {
+                String nickname = db.collection("users").document(uid)
+                        .get().get().getString("nickname");
+                PushUtil.sendToUser(db, friendUid, "INVITE", ref.getId(),
+                        "약속 초대", nickname + "님이 '" + data.get("title") + "' 약속에 초대했어요");
+            } catch (Exception e) {
+                System.out.println("[PUSH] 초대 알림 실패: " + e.getMessage());
+            }
+        }
 
         JsonObject result = new JsonObject();
         result.addProperty("ok", true);

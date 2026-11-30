@@ -140,6 +140,7 @@
 - penaltyType: `MEAL`, `COFFEE`, `CUSTOM`, `NONE` (`CUSTOM`만 penaltyText 1~50자 필수)
   응답: `{"ok":true,"appointmentId":"..."}`
   에러: 400 `invalid_body` `invalid_title` `invalid_place` `invalid_time` `invalid_penalty` `invalid_invitees` `not_friend`
+- 초대한 친구에게 알림 전송. 알림 데이터: `type`(`INVITE`), `appointmentId`
 
 ### GET /list
 응답: `{"appointments":[...],"invitations":[]}`
@@ -171,3 +172,23 @@
 - `appointments/{id}`, `appointments/{id}/participants`: 참여자·초대받은 사람만 읽기, 쓰기 불가
 - 목록: `participantUids` 또는 `invitedUids`에 `array-contains` 내 uid 조건 필수
 - 약속이 삭제되거나 권한이 없어지면 `PERMISSION_DENIED`가 올 수 있음
+
+
+## Notification (로컬 포트 8089)
+
+### POST /token
+- 요청: `{"token":"FCM 토큰"}`
+- 응답: `{"ok":true}`
+- 에러: 400 `invalid_body`, `invalid_token`
+
+### POST /token/delete
+- 로그아웃하기 전에 호출
+- 요청: `{"token":"FCM 토큰"}`
+- 응답: `{"ok":true}`
+- 에러: 400 `invalid_body`, `invalid_token`
+
+### POST /poke
+- 요청: `{"appointmentId":"약속ID","friendCode":"상대 친구코드"}`
+- 응답: `{"ok":true,"sent":1}` (`sent`가 0이면 상대가 알림을 껐거나 등록된 기기가 없음)
+- 에러: 400 `invalid_body`, `invalid_id`, `invalid_code` / 404 `appointment_not_found`, `user_not_found` / 409 `not_joined`, `appointment_closed`, `cannot_poke_self`, `target_not_joined`
+- 알림 데이터: `type`(`POKE`), `appointmentId`
