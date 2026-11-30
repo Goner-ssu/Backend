@@ -88,7 +88,27 @@ public class FriendFunction implements HttpFunction {
         result.addProperty("nickname", user.getString("nickname"));
         result.addProperty("friendCode", code);
         result.addProperty("isMe", uid.equals(targetUid));
+        result.addProperty("relation",findRelation(db,uid,targetUid));
         response.getWriter().write(result.toString());
+    }
+
+    private String findRelation(Firestore db, String uid, String targetUid) throws Exception {
+        if (uid.equals(targetUid)) return "SELF";
+
+        if (db.collection("users").document(uid)
+                .collection("friends").document(targetUid).get().get().exists()) {
+            return "FRIEND";
+        }
+        // 만료된 요청은 없는 것으로 처리
+        if (isActive(db.collection("friendRequests")
+                .document(uid + "_" + targetUid).get().get())) {
+            return "REQUEST_SENT";
+        }
+        if (isActive(db.collection("friendRequests")
+                .document(targetUid + "_" + uid).get().get())) {
+            return "REQUEST_RECEIVED";
+        }
+        return "NONE";
     }
 
     private void sendRequest(HttpRequest request, HttpResponse response, Firestore db, String uid) throws Exception {
