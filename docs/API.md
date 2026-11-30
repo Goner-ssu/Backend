@@ -201,3 +201,10 @@
 - 응답: `{"ok":true}` (약속당 1번, 부결 포함. 투표는 최대 5분)
 - 에러: 400 `invalid_body`, `invalid_id`, `invalid_minutes` / 404 `appointment_not_found` / 409 `not_joined`, `postpone_closed`, `already_postponed`
 - 알림 데이터: `type`(`POSTPONE_REQUEST`), `appointmentId`
+
+### POST /vote
+- 요청: `{"appointmentId":"약속ID","agree":true}`
+- 응답: `{"ok":true,"status":"PENDING"}` (`PENDING`, `APPROVED`, `REJECTED`)
+- 요청자를 제외한 참여자 전원이 찬성하면 승인, 한 명이라도 반대하면 부결, 마감까지 전원 찬성이 없어도 부결
+- 에러: 400 `invalid_body`, `invalid_id`, `invalid_agree` / 404 `appointment_not_found` / 409 `not_joined`, `no_postpone`, `vote_closed`, `already_voted`
+- 결과 알림 데이터: `type`(`POSTPONE_RESULT`), `appointmentId`
