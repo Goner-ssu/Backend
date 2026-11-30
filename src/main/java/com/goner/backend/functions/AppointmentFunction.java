@@ -425,7 +425,39 @@ public class AppointmentFunction implements HttpFunction {
             }
         }
         result.add("participants", participants);
+        // 미루기 요청이 있으면 참여자에게만 보여줌
+        if (members.contains(uid) && doc.get("postpone") != null) {
+            result.add("postpone", toPostpone(db, doc, uid, members));
+        }
         response.getWriter().write(result.toString());
+    }
+
+    // 미루기 투표 상태
+    private JsonObject toPostpone(Firestore db, DocumentSnapshot doc, String uid,
+                                  List<?> members) throws Exception {
+        String status = doc.getString("postpone.status");
+        Timestamp expiresAt = doc.getTimestamp("postpone.expiresAt");
+        // 마감까지 전원 찬성이 없으면 부결
+        if ("PENDING".equals(status) && expiresAt.compareTo(Timestamp.now()) <= 0) {
+            status = "REJECTED";
+        }
+
+        String requesterUid = doc.getString("postpone.requesterUid");
+        DocumentSnapshot requester = db.collection("users").document(requesterUid).get().get();
+        List<?> agreeUids = (List<?>) doc.get("postpone.agreeUids");
+        List<?> rejectUids = (List<?>) doc.get("postpone.rejectUids");
+        String myVote = agreeUids.contains(uid) ? "AGREE"
+                : rejectUids.contains(uid) ? "REJECT" : "NONE";
+
+        JsonObject item = new JsonObject();
+        item.addProperty("status", status);
+        item.addProperty("minutes", doc.getLong("postpone.minutes"));
+        item.addProperty("expiresAt", expiresAt.toString());
+        item.addProperty("requesterNickname", requester.getString("nickname"));
+        item.addProperty("isRequester", uid.equals(requesterUid));
+        item.addProperty("myVote", myVote);
+        item.addProperty("agreeCount", agreeUids.stream().filter(members::contains).count());
+        return item;
     }
 
     // 수정: 방장만, 약속 1시간 전까지

@@ -151,6 +151,8 @@
 응답: 목록 항목 + `placeAddress` `placeLat` `placeLng` `endTime` `penaltyType` `penaltyText` `isHost` `myStatus` `participants`
 - myStatus: `JOINED`, `INVITED`, `NONE`(참여자 목록은 빈 배열)
   에러: 400 `invalid_id`, 404 `appointment_not_found`
+- 미루기 요청이 있으면 참여자에게 `postpone` 포함: `status`, `minutes`, `expiresAt`, `requesterNickname`, `isRequester`, `myVote`(`AGREE`, `REJECT`, `NONE`), `agreeCount`
+- 실시간 구독 시 `postpone.status`가 `PENDING`이어도 `expiresAt`이 지났으면 앱에서 부결로 표시
 
 ### POST /join, /decline, /leave
 요청: `{"appointmentId":"..."}`
