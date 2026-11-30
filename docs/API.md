@@ -152,6 +152,8 @@
 응답: 목록 항목 + `placeAddress` `placeLat` `placeLng` `endTime` `penaltyType` `penaltyText` `isHost` `myStatus` `participants`
 - myStatus: `JOINED`, `INVITED`, `NONE`(참여자 목록은 빈 배열)
   에러: 400 `invalid_id`, 404 `appointment_not_found`
+- 미루기 요청이 있으면 참여자에게 `postpone` 포함: `status`, `minutes`, `expiresAt`, `requesterNickname`, `isRequester`, `myVote`(`AGREE`, `REJECT`, `NONE`), `agreeCount`
+- 실시간 구독 시 `postpone.status`가 `PENDING`이어도 `expiresAt`이 지났으면 앱에서 부결로 표시
 
 ### POST /join, /decline, /leave
 요청: `{"appointmentId":"..."}`
@@ -193,3 +195,19 @@
 - 응답: `{"ok":true,"sent":1}` (`sent`가 0이면 상대가 알림을 껐거나 등록된 기기가 없음)
 - 에러: 400 `invalid_body`, `invalid_id`, `invalid_code` / 404 `appointment_not_found`, `user_not_found` / 409 `not_joined`, `appointment_closed`, `cannot_poke_self`, `target_not_joined`
 - 알림 데이터: `type`(`POKE`), `appointmentId`
+
+
+## Postpone (로컬 포트 8090)
+
+### POST /request
+- 요청: `{"appointmentId":"약속ID","minutes":10}` (10, 20, 30)
+- 응답: `{"ok":true}` (약속당 1번, 부결 포함. 투표는 최대 5분)
+- 에러: 400 `invalid_body`, `invalid_id`, `invalid_minutes` / 404 `appointment_not_found` / 409 `not_joined`, `postpone_closed`, `already_postponed`
+- 알림 데이터: `type`(`POSTPONE_REQUEST`), `appointmentId`
+
+### POST /vote
+- 요청: `{"appointmentId":"약속ID","agree":true}`
+- 응답: `{"ok":true,"status":"PENDING"}` (`PENDING`, `APPROVED`, `REJECTED`)
+- 요청자를 제외한 참여자 전원이 찬성하면 승인, 한 명이라도 반대하면 부결, 마감까지 전원 찬성이 없어도 부결
+- 에러: 400 `invalid_body`, `invalid_id`, `invalid_agree` / 404 `appointment_not_found` / 409 `not_joined`, `no_postpone`, `vote_closed`, `already_voted`
+- 결과 알림 데이터: `type`(`POSTPONE_RESULT`), `appointmentId`
