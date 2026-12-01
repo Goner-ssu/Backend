@@ -35,6 +35,8 @@ public class RecordFunction implements HttpFunction {
 
         if (request.getPath().equals("/list") && request.getMethod().equals("GET")) {
             list(response, db, uid);
+        } else if (request.getPath().equals("/ranking") && request.getMethod().equals("GET")) {
+            ranking(response, db, uid);
         } else {
             error(response, 404, "not_found");
         }
@@ -90,6 +92,81 @@ public class RecordFunction implements HttpFunction {
         result.add("summary", summary);
         result.add("records", records);
         response.getWriter().write(result.toString());
+    }
+
+    // 나와 친구들의 지각 순위: 횟수 등수와 시간 등수를 따로 계산
+    private void ranking(HttpResponse response, Firestore db, String uid) throws Exception {
+        List<String> targets = new ArrayList<>();
+        targets.add(uid);
+        for (QueryDocumentSnapshot friend : db.collection("users").document(uid)
+                .collection("friends").get().get().getDocuments()) {
+            targets.add(friend.getId());
+        }
+
+        List<JsonObject> items = new ArrayList<>();
+        for (String target : targets) {
+            DocumentSnapshot user = db.collection("users").document(target).get().get();
+            if (!user.exists()) continue;
+
+            JsonObject item = countRecords(db, target);
+            item.addProperty("nickname", user.getString("nickname"));
+            item.addProperty("friendCode", user.getString("friendCode"));
+            item.addProperty("isMe", uid.equals(target));
+            items.add(item);
+        }
+        addRank(items, "lateCount", "countRank");
+        addRank(items, "totalLateMinutes", "timeRank");
+
+        JsonArray ranking = new JsonArray();
+        for (JsonObject item : items) {
+            ranking.add(item);
+        }
+
+        JsonObject result = new JsonObject();
+        result.add("ranking", ranking);
+        response.getWriter().write(result.toString());
+    }
+
+    // 한 사람의 끝난 약속 수, 지각 횟수, 총 지각 시간
+    private JsonObject countRecords(Firestore db, String uid) throws Exception {
+        int totalCount = 0;
+        int lateCount = 0;
+        long totalLateMinutes = 0;
+
+        for (QueryDocumentSnapshot doc : db.collection("appointments")
+                .whereArrayContains("participantUids", uid).get().get().getDocuments()) {
+            if (!finishIfOver(db, doc)) continue;
+
+            DocumentSnapshot participant = doc.getReference()
+                    .collection("participants").document(uid).get().get();
+            totalCount++;
+            Long late = participant.getLong("lateMinutes");
+            if (late != null && late > 0) {
+                lateCount++;
+                totalLateMinutes += late;
+            }
+        }
+
+        JsonObject item = new JsonObject();
+        item.addProperty("totalCount", totalCount);
+        item.addProperty("lateCount", lateCount);
+        item.addProperty("totalLateMinutes", totalLateMinutes);
+        return item;
+    }
+
+    // 값이 클수록 1등. 같은 값은 같은 등수, 지각 값이 0이면 등수도 0
+    private static void addRank(List<JsonObject> items, String valueKey, String rankKey) {
+        for (JsonObject item : items) {
+            long value = item.get(valueKey).getAsLong();
+            if (value == 0) {
+                item.addProperty(rankKey, 0);
+                continue;
+            }
+            long higher = items.stream()
+                    .filter(other -> other.get(valueKey).getAsLong() > value)
+                    .count();
+            item.addProperty(rankKey, higher + 1);
+        }
     }
 
     // 끝난 약속이면 true. 시간이 지났는데 안 끝난 약속은 여기서 종료 처리

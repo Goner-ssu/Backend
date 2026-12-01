@@ -113,6 +113,9 @@
 | 405 | `method_not_allowed` | POST가 아님 |
 | 500 | `auth_delete_failed` | 로그인 계정 삭제 실패 (Firestore 정보는 이미 삭제됨) |
 
+- 함께 삭제: 친구 관계, 친구 요청, FCM 토큰, 위치 데이터
+- 약속: 내가 방장인 진행 전 약속은 삭제, 그 밖의 약속은 참여자에서 나만 삭제
+
 ## Friend (로컬 포트 8086)
 
 ### GET /search?code=친구코드
@@ -263,6 +266,11 @@
 - 도착 못 한 참여자는 `ABSENT`
 - 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `not_ended`
 
+### POST /cleanup
+- 서버 전용 (앱에서 호출하지 않음). Cloud Scheduler가 10분마다 호출
+- 헤더 `X-Cleanup-Key`가 서버의 `CLEANUP_KEY`와 같아야 함
+- 종료 시각이 지난 약속을 모두 종료하고 위치 삭제
+- 응답: `{"ok":true,"ended":1}` / 에러: 401 `unauthorized`
 
 ## Record (로컬 포트 8092)
 
@@ -270,3 +278,10 @@
 - 내가 참여한 끝난 약속, 최근 순
 - 응답: `{"summary":{"totalCount":1,"lateCount":1,"totalLateMinutes":5},"records":[{"appointmentId","title","placeName","appointmentTime","memberCount","penaltyType","penaltyText","status","rank","lateMinutes"}]}`
 - `status`: `ARRIVED` 또는 `ABSENT`. `rank`는 도착한 경우만 있음
+
+### GET /ranking
+- 나와 친구들의 전체 기간 지각 순위
+- `countRank`: 지각 횟수 등수, `timeRank`: 총 지각 시간 등수. 많을수록 1등, 같으면 같은 등수
+- 응답: `{"ranking":[{"nickname","friendCode","isMe":true,"totalCount":5,"lateCount":1,"countRank":2,"totalLateMinutes":12,"timeRank":1}]}`
+- 목록은 정렬하지 않음. 앱에서 보여줄 등수로 정렬
+- 필드는 항상 있음. 지각 값이 0이면(끝난 약속이 없는 경우 포함) 해당 등수는 `0`

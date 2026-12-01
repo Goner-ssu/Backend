@@ -2,6 +2,7 @@ package com.goner.backend.functions;
 
 import com.goner.backend.AuthUtil;
 import com.goner.backend.FirebaseConfig;
+import com.goner.backend.LocationUtil;
 import com.goner.backend.PushUtil;
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.DocumentReference;
@@ -12,9 +13,6 @@ import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
 import com.google.firebase.cloud.FirestoreClient;
 import com.google.gson.JsonObject;
-import com.google.cloud.firestore.QueryDocumentSnapshot;
-import com.google.firebase.database.FirebaseDatabase;
-import java.util.concurrent.TimeUnit;
 
 
 import java.util.HashMap;
@@ -125,7 +123,7 @@ public class PostponeFunction implements HttpFunction {
             error(response, 409, result);
             return;
         }
-        extendSharing(ref);
+        LocationUtil.sync(ref);
 
         // 다른 참여자에게 알림. 실패해도 요청은 성공으로 처리
         try {
@@ -213,7 +211,7 @@ public class PostponeFunction implements HttpFunction {
             error(response, 409, result);
             return;
         }
-        if (result.equals("APPROVED")) extendSharing(ref);
+        if (result.equals("APPROVED")) LocationUtil.sync(ref);
         // 결과가 정해지면 모두에게 알림
         if (!result.equals("PENDING")) {
             try {
@@ -234,25 +232,6 @@ public class PostponeFunction implements HttpFunction {
         json.addProperty("ok", true);
         json.addProperty("status", result);
         response.getWriter().write(json.toString());
-    }
-
-    // 출발한 사람의 위치 공유 시한을 현재 종료 시각에 맞춤
-    private void extendSharing(DocumentReference ref) {
-        try {
-            long until = ref.get().get().getTimestamp("endTime").getSeconds() * 1000;
-            Map<String, Object> updates = new HashMap<>();
-            for (QueryDocumentSnapshot p : ref.collection("participants").get().get().getDocuments()) {
-                if ("DEPARTED".equals(p.getString("status"))) {
-                    updates.put("sharing/" + ref.getId() + "/" + p.getId(), until);
-                }
-            }
-            if (!updates.isEmpty()) {
-                FirebaseDatabase.getInstance().getReference()
-                        .updateChildrenAsync(updates).get(10, TimeUnit.SECONDS);
-            }
-        } catch (Exception e) {
-            System.out.println("[POSTPONE] 위치 공유 연장 실패: " + e.getMessage());
-        }
     }
 
     // 약속 시간과 종료 시간을 함께 미룸

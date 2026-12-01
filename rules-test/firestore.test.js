@@ -16,9 +16,13 @@ describe('users', () => {
         const db = env.unauthenticatedContext().firestore();
         await assertFails(db.doc('users/alice').get());
     });
-    test('로그인하면 읽기 가능', async () => {
-        const db = env.authenticatedContext('bob').firestore();
+    test('본인 문서 읽기 가능', async () => {
+        const db = env.authenticatedContext('alice').firestore();
         await assertSucceeds(db.doc('users/alice').get());
+    });
+    test('남의 문서 읽기 불가', async () => {
+        const db = env.authenticatedContext('bob').firestore();
+        await assertFails(db.doc('users/alice').get());
     });
     test('본인 문서 생성 가능', async () => {
         const db = env.authenticatedContext('alice').firestore();
