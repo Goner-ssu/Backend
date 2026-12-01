@@ -17,6 +17,7 @@
 | Postpone | https://postpone-1060141471388.asia-northeast3.run.app |
 | 약속 목록에 `isHost`, 초대 목록에 `invitedAt` 추가 | GET `/list` | https://appointment-1060141471388.asia-northeast3.run.app/list |
 | 알림 ON/OFF 변경, 본문 `{"enabled":true}` | POST `/setting` | https://notification-1060141471388.asia-northeast3.run.app/setting |
+| Arrival | https://arrival-1060141471388.asia-northeast3.run.app |
 
 - 로컬 포트는 로컬 테스트용
 
