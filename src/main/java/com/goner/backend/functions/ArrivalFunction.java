@@ -246,7 +246,7 @@ public class ArrivalFunction implements HttpFunction {
     }
 
     // 종료 조건이 되면 약속을 끝내고 위치 삭제. 아직이면 false
-    private boolean endAppointment(Firestore db, String id) throws Exception {
+    static boolean endAppointment(Firestore db, String id) throws Exception {
         DocumentReference ref = db.collection("appointments").document(id);
 
         boolean ended = db.runTransaction(tx -> {

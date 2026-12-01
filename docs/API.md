@@ -176,6 +176,8 @@
   에러: 400 `invalid_id`, 404 `appointment_not_found`
 - 미루기 요청이 있으면 참여자에게 `postpone` 포함: `status`, `minutes`, `expiresAt`, `requesterNickname`, `isRequester`, `myVote`(`AGREE`, `REJECT`, `NONE`), `agreeCount`
 - 실시간 구독 시 `postpone.status`가 `PENDING`이어도 `expiresAt`이 지났으면 앱에서 부결로 표시
+- participants 추가 필드: `uid`(RTDB 위치의 키와 같음), `rank`, `arrivedAt`, `lateMinutes`
+- 도착한 사람은 세 값이 모두 있음. 미도착(`ABSENT`)은 `lateMinutes`만 있고, 그 전에는 셋 다 없음
 
 ### POST /join, /decline, /leave
 요청: `{"appointmentId":"..."}`
@@ -260,3 +262,11 @@
 - 응답: `{"ok":true}` (종료 시각 이후 또는 전원 도착. 위치 데이터 삭제)
 - 도착 못 한 참여자는 `ABSENT`
 - 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `not_ended`
+
+
+## Record (로컬 포트 8092)
+
+### GET /list
+- 내가 참여한 끝난 약속, 최근 순
+- 응답: `{"summary":{"totalCount":1,"lateCount":1,"totalLateMinutes":5},"records":[{"appointmentId","title","placeName","appointmentTime","memberCount","penaltyType","penaltyText","status","rank","lateMinutes"}]}`
+- `status`: `ARRIVED` 또는 `ABSENT`. `rank`는 도착한 경우만 있음
