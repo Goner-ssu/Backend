@@ -17,7 +17,7 @@ service cloud.firestore {
 
         // 본인 유저 문서만 읽기/수정
         match /users/{uid} {
-          allow read: if signedIn();
+          allow read: if signedIn() && request.auth.uid == uid;
           allow create: if signedIn() && request.auth.uid == uid
             && !request.resource.data.keys().hasAny(serverOnlyKeys());
           allow update: if signedIn() && request.auth.uid == uid
