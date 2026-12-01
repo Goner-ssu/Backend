@@ -429,6 +429,8 @@ public class AppointmentFunction implements HttpFunction {
                     .get().get().getDocuments()) {
                 DocumentSnapshot user = db.collection("users")
                         .document(p.getId()).get().get();
+                // 탈퇴한 사람의 남은 기록은 제외
+                if (!user.exists()) continue;
 
                 JsonObject item = new JsonObject();
                 item.addProperty("nickname", user.getString("nickname"));

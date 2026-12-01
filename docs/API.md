@@ -113,6 +113,9 @@
 | 405 | `method_not_allowed` | POST가 아님 |
 | 500 | `auth_delete_failed` | 로그인 계정 삭제 실패 (Firestore 정보는 이미 삭제됨) |
 
+- 함께 삭제: 친구 관계, 친구 요청, FCM 토큰, 위치 데이터
+- 약속: 내가 방장인 진행 전 약속은 삭제, 그 밖의 약속은 참여자에서 나만 삭제
+
 ## Friend (로컬 포트 8086)
 
 ### GET /search?code=친구코드

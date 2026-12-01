@@ -57,6 +57,19 @@ public class LocationUtil {
         }
     }
 
+    // 약속에서 한 사람의 위치 데이터와 권한 삭제
+    public static void removeMember(String id, String uid) {
+        try {
+            Map<String, Object> updates = new HashMap<>();
+            updates.put("locations/" + id + "/" + uid, null);
+            updates.put("members/" + id + "/" + uid, null);
+            updates.put("sharing/" + id + "/" + uid, null);
+            write(updates);
+        } catch (Exception e) {
+            System.out.println("[LOCATION] 삭제 실패: " + e.getMessage());
+        }
+    }
+
     private static void write(Map<String, Object> updates) throws Exception {
         FirebaseDatabase.getInstance().getReference()
                 .updateChildrenAsync(updates).get(10, TimeUnit.SECONDS);
