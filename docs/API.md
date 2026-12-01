@@ -266,6 +266,11 @@
 - 도착 못 한 참여자는 `ABSENT`
 - 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `not_ended`
 
+### POST /cleanup
+- 서버 전용 (앱에서 호출하지 않음). Cloud Scheduler가 10분마다 호출
+- 헤더 `X-Cleanup-Key`가 서버의 `CLEANUP_KEY`와 같아야 함
+- 종료 시각이 지난 약속을 모두 종료하고 위치 삭제
+- 응답: `{"ok":true,"ended":1}` / 에러: 401 `unauthorized`
 
 ## Record (로컬 포트 8092)
 

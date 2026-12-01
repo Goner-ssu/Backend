@@ -42,6 +42,12 @@ public class ArrivalFunction implements HttpFunction {
     public void service(HttpRequest request, HttpResponse response) throws Exception {
         response.setContentType("application/json; charset=utf-8");
 
+        // 정기 정리는 로그인 대신 비밀 키로 확인
+        if (request.getPath().equals("/cleanup") && request.getMethod().equals("POST")) {
+            cleanup(request, response);
+            return;
+        }
+
         String uid = AuthUtil.verifyUid(request);
         if (uid == null) {
             error(response, 401, "unauthorized");
@@ -243,6 +249,32 @@ public class ArrivalFunction implements HttpFunction {
             return;
         }
         response.getWriter().write("{\"ok\":true}");
+    }
+
+    // 시간이 지났는데 안 끝난 약속을 모두 종료 (Cloud Scheduler가 호출)
+    private void cleanup(HttpRequest request, HttpResponse response) throws Exception {
+        String key = System.getenv("CLEANUP_KEY");
+        String given = request.getFirstHeader("X-Cleanup-Key").orElse("");
+        if (key == null || key.isEmpty() || !key.equals(given)) {
+            error(response, 401, "unauthorized");
+            return;
+        }
+
+        FirebaseConfig.init();
+        Firestore db = FirestoreClient.getFirestore();
+
+        int count = 0;
+        for (QueryDocumentSnapshot doc : db.collection("appointments")
+                .whereIn("status", List.of("WAITING", "CONFIRMED")).get().get().getDocuments()) {
+            if (doc.getTimestamp("endTime").compareTo(Timestamp.now()) > 0) continue;
+            // 하나가 실패해도 나머지는 계속 처리
+            try {
+                if (endAppointment(db, doc.getId())) count++;
+            } catch (Exception e) {
+                System.out.println("[CLEANUP] " + doc.getId() + " 종료 실패: " + e.getMessage());
+            }
+        }
+        response.getWriter().write("{\"ok\":true,\"ended\":" + count + "}");
     }
 
     // 종료 조건이 되면 약속을 끝내고 위치 삭제. 아직이면 false
