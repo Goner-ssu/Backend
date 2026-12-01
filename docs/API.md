@@ -165,6 +165,7 @@
 응답: `{"appointments":[...],"invitations":[]}`
 - 항목: `id` `title` `placeName` `appointmentTime` `status` `memberCount` `waitingCount` `members`
 - 약속 시각 순, 시각은 UTC
+- 각 항목에 `isHost` 포함, `invitations` 항목에는 `invitedAt`(UTC) 포함
 
 ### GET /detail?id=약속ID
 응답: 목록 항목 + `placeAddress` `placeLat` `placeLng` `endTime` `penaltyType` `penaltyText` `isHost` `myStatus` `participants`
@@ -213,6 +214,11 @@
 - 응답: `{"ok":true,"sent":1}` (`sent`가 0이면 상대가 알림을 껐거나 등록된 기기가 없음)
 - 에러: 400 `invalid_body`, `invalid_id`, `invalid_code` / 404 `appointment_not_found`, `user_not_found` / 409 `not_joined`, `appointment_closed`, `cannot_poke_self`, `target_not_joined`
 - 알림 데이터: `type`(`POKE`), `appointmentId`
+
+### POST /setting
+- 요청: `{"enabled":true}`
+- 응답: `{"ok":true}` (현재 값은 GetMe의 `notificationEnabled`)
+- 에러: 400 `invalid_body`, `invalid_enabled` / 404 `user_not_found`
 
 
 ## Postpone (로컬 포트 8090)
