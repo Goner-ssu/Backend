@@ -2,15 +2,12 @@ package com.goner.backend.functions;
 
 import com.goner.backend.AuthUtil;
 import com.goner.backend.FirebaseConfig;
-import com.google.cloud.firestore.FieldValue;
-import com.google.cloud.firestore.Firestore;
+import com.google.cloud.firestore.*;
 import com.google.cloud.functions.HttpFunction;
 import com.google.cloud.functions.HttpRequest;
 import com.google.cloud.functions.HttpResponse;
 import com.google.firebase.cloud.FirestoreClient;
 import com.google.gson.JsonObject;
-import com.google.cloud.firestore.DocumentReference;
-import com.google.cloud.firestore.DocumentSnapshot;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -46,6 +43,8 @@ public class NotificationFunction implements HttpFunction {
             deleteToken(request, response, db, uid);
         } else if (path.equals("/poke") && method.equals("POST")) {
             poke(request, response, db, uid);
+        } else if (path.equals("/setting") && method.equals("POST")) {
+            saveSetting(request, response, db, uid);
         } else {
             error(response, 404, "not_found");
         }
@@ -154,6 +153,28 @@ public class NotificationFunction implements HttpFunction {
         result.addProperty("ok", true);
         result.addProperty("sent", sent);
         response.getWriter().write(result.toString());
+    }
+
+    private void saveSetting(HttpRequest request, HttpResponse response, Firestore db, String uid) throws Exception {
+        JsonObject body = parseBody(request);
+        if (body == null) {
+            error(response, 400, "invalid_body");
+            return;
+        }
+        String enabled = getString(body, "enabled");
+        if (!enabled.equals("true") && !enabled.equals("false")) {
+            error(response, 400, "invalid_enabled");
+            return;
+        }
+
+        DocumentReference userRef = db.collection("users").document(uid);
+        if (!userRef.get().get().exists()) {
+            error(response, 404, "user_not_found");
+            return;
+        }
+        userRef.set(Map.of("notificationEnabled", enabled.equals("true")), SetOptions.merge()).get();
+
+        response.getWriter().write("{\"ok\":true}");
     }
 
 }
