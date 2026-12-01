@@ -278,3 +278,10 @@
 - 내가 참여한 끝난 약속, 최근 순
 - 응답: `{"summary":{"totalCount":1,"lateCount":1,"totalLateMinutes":5},"records":[{"appointmentId","title","placeName","appointmentTime","memberCount","penaltyType","penaltyText","status","rank","lateMinutes"}]}`
 - `status`: `ARRIVED` 또는 `ABSENT`. `rank`는 도착한 경우만 있음
+
+### GET /ranking
+- 나와 친구들의 전체 기간 지각 순위
+- `countRank`: 지각 횟수 등수, `timeRank`: 총 지각 시간 등수. 많을수록 1등, 같으면 같은 등수
+- 응답: `{"ranking":[{"nickname","friendCode","isMe":true,"totalCount":5,"lateCount":1,"countRank":2,"totalLateMinutes":12,"timeRank":1}]}`
+- 목록은 정렬하지 않음. 앱에서 보여줄 등수로 정렬
+- 필드는 항상 있음. 지각 값이 0이면(끝난 약속이 없는 경우 포함) 해당 등수는 `0`
