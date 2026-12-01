@@ -176,6 +176,8 @@
   에러: 400 `invalid_id`, 404 `appointment_not_found`
 - 미루기 요청이 있으면 참여자에게 `postpone` 포함: `status`, `minutes`, `expiresAt`, `requesterNickname`, `isRequester`, `myVote`(`AGREE`, `REJECT`, `NONE`), `agreeCount`
 - 실시간 구독 시 `postpone.status`가 `PENDING`이어도 `expiresAt`이 지났으면 앱에서 부결로 표시
+- participants 추가 필드: `uid`(RTDB 위치의 키와 같음), `rank`, `arrivedAt`, `lateMinutes`
+- 도착한 사람은 세 값이 모두 있음. 미도착(`ABSENT`)은 `lateMinutes`만 있고, 그 전에는 셋 다 없음
 
 ### POST /join, /decline, /leave
 요청: `{"appointmentId":"..."}`

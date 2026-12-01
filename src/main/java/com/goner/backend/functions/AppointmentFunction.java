@@ -429,6 +429,17 @@ public class AppointmentFunction implements HttpFunction {
                 item.addProperty("status", p.getString("status"));
                 item.addProperty("isHost", p.getId().equals(doc.getString("hostUid")));
                 item.addProperty("isMe", p.getId().equals(uid));
+                item.addProperty("uid", p.getId());
+                // 도착 기록은 있는 값만 보냄
+                if (p.contains("rank")) {
+                    item.addProperty("rank", p.getLong("rank"));
+                }
+                if (p.contains("arrivedAt")) {
+                    item.addProperty("arrivedAt", p.getTimestamp("arrivedAt").toString());
+                }
+                if (p.contains("lateMinutes")) {
+                    item.addProperty("lateMinutes", p.getLong("lateMinutes"));
+                }
                 participants.add(item);
             }
         }
