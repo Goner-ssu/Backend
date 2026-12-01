@@ -18,6 +18,7 @@ import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.ValueEventListener;
+import com.google.cloud.firestore.SetOptions;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static com.goner.backend.ApiUtil.error;
 import static com.goner.backend.ApiUtil.getString;
@@ -55,6 +57,8 @@ public class ArrivalFunction implements HttpFunction {
             depart(request, response, db, uid);
         } else if (path.equals("/arrive") && method.equals("POST")) {
             arrive(request, response, db, uid);
+        } else if (path.equals("/finish") && method.equals("POST")) {
+            finish(request, response, db, uid);
         } else {
             error(response, 404, "not_found");
         }
@@ -209,7 +213,86 @@ public class ArrivalFunction implements HttpFunction {
         updates.put("sharing/" + id + "/" + uid, null);
         FirebaseDatabase.getInstance().getReference().updateChildrenAsync(updates).get();
 
+        // 전원이 도착했으면 종료. 실패해도 도착은 성공으로 처리
+        try {
+            endAppointment(db, id);
+        } catch (Exception e) {
+            System.out.println("[ARRIVAL] 자동 종료 실패: " + e.getMessage());
+        }
+
         response.getWriter().write(result.toString());
+    }
+
+    // 종료 요청: 참여자만. 이미 끝난 약속이면 위치 삭제를 다시 시도
+    private void finish(HttpRequest request, HttpResponse response,
+                        Firestore db, String uid) throws Exception {
+        String id = readId(request, response);
+        if (id == null) return;
+
+        DocumentSnapshot doc = db.collection("appointments").document(id).get().get();
+        if (!doc.exists()) {
+            error(response, 404, "appointment_not_found");
+            return;
+        }
+        if (!((List<?>) doc.get("participantUids")).contains(uid)) {
+            error(response, 409, "not_joined");
+            return;
+        }
+        if (!endAppointment(db, id)) {
+            error(response, 409, "not_ended");
+            return;
+        }
+        response.getWriter().write("{\"ok\":true}");
+    }
+
+    // 종료 조건이 되면 약속을 끝내고 위치 삭제. 아직이면 false
+    private boolean endAppointment(Firestore db, String id) throws Exception {
+        DocumentReference ref = db.collection("appointments").document(id);
+
+        boolean ended = db.runTransaction(tx -> {
+            DocumentSnapshot doc = tx.get(ref).get();
+            List<QueryDocumentSnapshot> participants =
+                    tx.get(ref.collection("participants")).get().getDocuments();
+            if (!doc.exists()) return false;
+            if ("ENDED".equals(doc.getString("status"))) return true;
+
+            List<?> members = (List<?>) doc.get("participantUids");
+            List<?> invited = (List<?>) doc.get("invitedUids");
+            List<String> arrived = participants.stream()
+                    .filter(p -> "ARRIVED".equals(p.getString("status")))
+                    .map(p -> p.getId())
+                    .collect(Collectors.toList());
+
+            Timestamp now = Timestamp.now();
+            Timestamp appointmentTime = doc.getTimestamp("appointmentTime");
+            Timestamp endTime = doc.getTimestamp("endTime");
+            boolean timeOver = endTime.compareTo(now) <= 0;
+            // 응답 대기자가 있으면 약속 시간 전에는 끝내지 않음
+            boolean allArrived = arrived.containsAll(members)
+                    && (invited == null || invited.isEmpty()
+                    || appointmentTime.compareTo(now) <= 0);
+            if (!timeOver && !allArrived) return false;
+
+            tx.update(ref, Map.of("status", "ENDED", "endedAt", now));
+            // 도착하지 못한 참여자 기록
+            long lateMinutes = (endTime.getSeconds() - appointmentTime.getSeconds()) / 60;
+            for (Object member : members) {
+                if (arrived.contains(member)) continue;
+                tx.set(ref.collection("participants").document((String) member),
+                        Map.of("status", "ABSENT", "lateMinutes", lateMinutes),
+                        SetOptions.merge());
+            }
+            return true;
+        }).get();
+
+        if (ended) {
+            Map<String, Object> updates = new HashMap<>();
+            updates.put("locations/" + id, null);
+            updates.put("members/" + id, null);
+            updates.put("sharing/" + id, null);
+            FirebaseDatabase.getInstance().getReference().updateChildrenAsync(updates).get();
+        }
+        return ended;
     }
 
     // 도착할 수 없는 이유. 가능하면 null

@@ -253,3 +253,9 @@
 - 응답: `{"ok":true,"arrivedAt":"...","rank":1,"lateMinutes":0}`
 - 100m 이내, 위치는 30초 이내, accuracy 50m 이하. 늦은 시간은 분 단위 올림
 - 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `appointment_closed`, `already_arrived`, `not_departed`, `no_location`, `stale_location`, `low_accuracy`, `too_far`
+
+### POST /finish
+- 요청: `{"appointmentId":"약속ID"}`
+- 응답: `{"ok":true}` (종료 시각 이후 또는 전원 도착. 위치 데이터 삭제)
+- 도착 못 한 참여자는 `ABSENT`
+- 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `not_ended`
