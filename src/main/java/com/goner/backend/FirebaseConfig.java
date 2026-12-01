@@ -26,6 +26,12 @@ public final class FirebaseConfig {
                 builder.setCredentials(com.google.auth.oauth2.GoogleCredentials.getApplicationDefault());
             }
 
+            // Realtime DB 주소 (위치 기능에서 사용)
+            String databaseUrl = System.getenv("FIREBASE_DATABASE_URL");
+            if (databaseUrl != null) {
+                builder.setDatabaseUrl(databaseUrl);
+            }
+
             return FirebaseApp.initializeApp(builder.build());
         } catch (IOException e) {
             throw new IllegalStateException("Firebase 초기화 실패", e);

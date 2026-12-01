@@ -223,7 +223,8 @@ public class AppointmentFunction implements HttpFunction {
             List<?> members = (List<?>) doc.get("participantUids");
             List<?> invited = (List<?>) doc.get("invitedUids");
             if (members.contains(uid)) return "already_joined";
-            if (doc.getTimestamp("appointmentTime").compareTo(Timestamp.now()) <= 0) {
+            if ("ENDED".equals(doc.getString("status"))
+                    || doc.getTimestamp("appointmentTime").compareTo(Timestamp.now()) <= 0) {
                 return "appointment_closed";
             }
             if (members.size() >= MEMBER_MAX) return "appointment_full";
@@ -253,6 +254,7 @@ public class AppointmentFunction implements HttpFunction {
 
             List<?> invited = (List<?>) doc.get("invitedUids");
             if (!invited.contains(uid)) return "not_invited";
+            if ("ENDED".equals(doc.getString("status"))) return "appointment_closed";
 
             tx.update(ref, Map.of(
                     "invitedUids", FieldValue.arrayRemove(uid),

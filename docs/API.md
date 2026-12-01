@@ -15,6 +15,8 @@
 | Appointment | https://appointment-1060141471388.asia-northeast3.run.app |
 | Notification | https://notification-1060141471388.asia-northeast3.run.app |
 | Postpone | https://postpone-1060141471388.asia-northeast3.run.app |
+| 약속 목록에 `isHost`, 초대 목록에 `invitedAt` 추가 | GET `/list` | https://appointment-1060141471388.asia-northeast3.run.app/list |
+| 알림 ON/OFF 변경, 본문 `{"enabled":true}` | POST `/setting` | https://notification-1060141471388.asia-northeast3.run.app/setting |
 
 - 로컬 포트는 로컬 테스트용
 
@@ -235,3 +237,25 @@
 - 요청자를 제외한 참여자 전원이 찬성하면 승인, 한 명이라도 반대하면 부결, 마감까지 전원 찬성이 없어도 부결
 - 에러: 400 `invalid_body`, `invalid_id`, `invalid_agree` / 404 `appointment_not_found` / 409 `not_joined`, `no_postpone`, `vote_closed`, `already_voted`
 - 결과 알림 데이터: `type`(`POSTPONE_RESULT`), `appointmentId`
+
+
+## Arrival (로컬 포트 8091)
+
+### POST /depart
+- 요청: `{"appointmentId":"약속ID"}`
+- 응답: `{"ok":true,"shareUntil":1798793999000}` (위치 공유 종료 시각, ms)
+- 약속 2시간 전부터 종료 전까지, 다시 호출 가능
+- 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `appointment_closed`, `too_early`, `already_arrived`
+
+### POST /arrive
+- 요청: `{"appointmentId":"약속ID"}`
+- 호출 직전에 위치를 RTDB에 쓰고, 쓰기 성공 후 호출
+- 응답: `{"ok":true,"arrivedAt":"...","rank":1,"lateMinutes":0}`
+- 100m 이내, 위치는 30초 이내, accuracy 50m 이하. 늦은 시간은 분 단위 올림
+- 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `appointment_closed`, `already_arrived`, `not_departed`, `no_location`, `stale_location`, `low_accuracy`, `too_far`
+
+### POST /finish
+- 요청: `{"appointmentId":"약속ID"}`
+- 응답: `{"ok":true}` (종료 시각 이후 또는 전원 도착. 위치 데이터 삭제)
+- 도착 못 한 참여자는 `ABSENT`
+- 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `not_ended`
