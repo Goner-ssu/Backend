@@ -262,3 +262,11 @@
 - 응답: `{"ok":true}` (종료 시각 이후 또는 전원 도착. 위치 데이터 삭제)
 - 도착 못 한 참여자는 `ABSENT`
 - 에러: 400 `invalid_body`, `invalid_id` / 404 `appointment_not_found` / 409 `not_joined`, `not_ended`
+
+
+## Record (로컬 포트 8092)
+
+### GET /list
+- 내가 참여한 끝난 약속, 최근 순
+- 응답: `{"summary":{"totalCount":1,"lateCount":1,"totalLateMinutes":5},"records":[{"appointmentId","title","placeName","appointmentTime","memberCount","penaltyType","penaltyText","status","rank","lateMinutes"}]}`
+- `status`: `ARRIVED` 또는 `ABSENT`. `rank`는 도착한 경우만 있음
