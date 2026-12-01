@@ -6,8 +6,13 @@
       "$appointmentId": {
         ".read": "auth != null && root.child('members').child($appointmentId).child(auth.uid).exists()",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid && root.child('members').child($appointmentId).child(auth.uid).exists()",
-          ".validate": "newData.hasChildren(['lat', 'lng']) && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180"
+          ".write": "auth != null && auth.uid === $uid && root.child('sharing').child($appointmentId).child(auth.uid).val() > now",
+          ".validate": "newData.hasChildren(['lat', 'lng', 'accuracy', 'updatedAt'])",
+          "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+          "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+          "accuracy": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "updatedAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
         }
       }
     }
