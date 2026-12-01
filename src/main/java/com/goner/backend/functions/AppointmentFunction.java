@@ -2,6 +2,7 @@ package com.goner.backend.functions;
 
 import com.goner.backend.AuthUtil;
 import com.goner.backend.FirebaseConfig;
+import com.goner.backend.LocationUtil;
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.*;
 import com.google.cloud.functions.HttpFunction;
@@ -238,6 +239,9 @@ public class AppointmentFunction implements HttpFunction {
             return "ok";
         }).get();
 
+        if (result.equals("ok")) {
+            LocationUtil.sync(db.collection("appointments").document(id));
+        }
         sendResult(response, result);
     }
 
@@ -296,6 +300,9 @@ public class AppointmentFunction implements HttpFunction {
             return "ok";
         }).get();
 
+        if (result.equals("ok")) {
+            LocationUtil.sync(db.collection("appointments").document(id));
+        }
         sendResult(response, result);
     }
 
@@ -506,6 +513,9 @@ public class AppointmentFunction implements HttpFunction {
             return "ok";
         }).get();
 
+        if (result.equals("ok")) {
+            LocationUtil.sync(db.collection("appointments").document(id));
+        }
         sendResult(response, result);
     }
 
@@ -531,6 +541,9 @@ public class AppointmentFunction implements HttpFunction {
             return "ok";
         }).get();
 
+        if (result.equals("ok")) {
+            LocationUtil.removeAppointment(id);
+        }
         sendResult(response, result);
     }
 
