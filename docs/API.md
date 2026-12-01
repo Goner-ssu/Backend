@@ -182,6 +182,8 @@
 - 실시간 구독 시 `postpone.status`가 `PENDING`이어도 `expiresAt`이 지났으면 앱에서 부결로 표시
 - participants 추가 필드: `uid`(RTDB 위치의 키와 같음), `rank`, `arrivedAt`, `lateMinutes`
 - 도착한 사람은 세 값이 모두 있음. 미도착(`ABSENT`)은 `lateMinutes`만 있고, 그 전에는 셋 다 없음
+- participants의 `departedAt`: 출발한 사람만 있음
+- postpone의 `agreeUids`, `rejectUids`: participants의 `uid`와 비교. 요청자는 `agreeUids`에 포함
 
 ### POST /join, /decline, /leave
 요청: `{"appointmentId":"..."}`

@@ -449,6 +449,9 @@ public class AppointmentFunction implements HttpFunction {
                 if (p.contains("lateMinutes")) {
                     item.addProperty("lateMinutes", p.getLong("lateMinutes"));
                 }
+                if (p.contains("departedAt")) {
+                    item.addProperty("departedAt", p.getTimestamp("departedAt").toString());
+                }
                 participants.add(item);
             }
         }
@@ -485,7 +488,20 @@ public class AppointmentFunction implements HttpFunction {
         item.addProperty("isRequester", uid.equals(requesterUid));
         item.addProperty("myVote", myVote);
         item.addProperty("agreeCount", agreeUids.stream().filter(members::contains).count());
+        item.add("agreeUids", toMemberArray(agreeUids, members));
+        item.add("rejectUids", toMemberArray(rejectUids, members));
         return item;
+    }
+
+    // 현재 참여자의 uid만 배열로
+    private static JsonArray toMemberArray(List<?> uids, List<?> members) {
+        JsonArray array = new JsonArray();
+        for (Object memberUid : uids) {
+            if (members.contains(memberUid)) {
+                array.add((String) memberUid);
+            }
+        }
+        return array;
     }
 
     // 수정: 방장만, 약속 1시간 전까지
